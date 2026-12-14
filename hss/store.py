@@ -22,6 +22,19 @@ class BitemporalStore:
         # Simplified valid key — claimRef groups same logical fact; in real, would be (personId, field)
         return fact.claimRef
 
+    @staticmethod
+    def _effective_valid_to(fact: AcceptedFact, known: List[AcceptedFact]) -> Optional[date]:
+        """End of fact's valid period as implied by the facts in `known` (same key).
+
+        A recorded validTo is kept as-is. An open fact (validTo None) ends where the
+        next fact for the key starts: the smallest validFrom greater than its own.
+        Stored facts are never mutated (bitemporal append-only, INV-03a).
+        """
+        if fact.validTo is not None:
+            return fact.validTo
+        later = [k.validFrom for k in known if k is not fact and k.validFrom > fact.validFrom]
+        return min(later) if later else None
+
     def append(self, fact: AcceptedFact, now_dt: datetime = None) -> AcceptedFact:
         # INV-03a future check
         if is_future_recorded_at(fact.recordedAt, now_dt):
@@ -47,9 +60,9 @@ class BitemporalStore:
                 raise ValueError(f"non-monotonic recorded_at for key {key}: {fact.recordedAt} < {last.recordedAt}")
             # overlap check: new validFrom must not overlap existing open validTo
             for ef in existing:
-                if ef.validTo is None:
-                    # existing open interval — new validFrom must be after existing validFrom and we will close prior
-                    # Auto-close prior validTo = new.validFrom -1 day
+                ef_to = self._effective_valid_to(ef, existing)
+                if ef_to is None:
+                    # currently open interval — new validFrom must be after its validFrom; its end is derived, not written
                     if fact.validFrom <= ef.validFrom:
                         try:
                             from lib.observability.logger import log_event as _log
@@ -58,22 +71,21 @@ class BitemporalStore:
                         except Exception:
                             pass
                         raise ValueError(f"overlapping valid period: new validFrom {fact.validFrom} <= existing {ef.validFrom} for key {key}")
-                    # auto-close prior
-                    ef.validTo = fact.validFrom  # close on day before new starts (simplified)
+                    # prior stays as recorded; query() derives its end from this new fact
                 else:
                     # check overlap with closed intervals
-                    if not (fact.validTo is not None and fact.validTo <= ef.validFrom or fact.validFrom >= ef.validTo):
+                    if not (fact.validTo is not None and fact.validTo <= ef.validFrom or fact.validFrom >= ef_to):
                         # overlap if intervals intersect
-                        if fact.validFrom < ef.validTo and (fact.validTo is None or ef.validFrom < fact.validTo):
+                        if fact.validFrom < ef_to and (fact.validTo is None or ef.validFrom < fact.validTo):
                             # Actually need proper interval overlap: [validFrom, validTo)
-                            if fact.validFrom < (ef.validTo or date.max) and ef.validFrom < (fact.validTo or date.max):
+                            if fact.validFrom < (ef_to or date.max) and ef.validFrom < (fact.validTo or date.max):
                                 try:
                                     from lib.observability.logger import log_event as _log
 
                                     _log("hss.reject", scope="AcceptedFact", claimRef=fact.claimRef, reason="overlapping validTo")
                                 except Exception:
                                     pass
-                                raise ValueError(f"overlapping validTo: {fact.validFrom} overlaps {ef.validFrom}-{ef.validTo}")
+                                raise ValueError(f"overlapping validTo: {fact.validFrom} overlaps {ef.validFrom}-{ef_to}")
         # vault encrypt-at-write — payload is fact json bytes
         payload = fact.model_dump_json().encode("utf-8")
         ref = vault.encrypt(payload, scope="AcceptedFact", key_ref=fact.id)
@@ -94,12 +106,18 @@ class BitemporalStore:
     def query(self, validAt: date, asOf: datetime) -> List[AcceptedFact]:
         # return facts valid at validAt as believed at asOf (bitemporal)
         # asOf = recordedAt upper bound
-        result = []
+        known_by_key: Dict[str, List[AcceptedFact]] = {}
         for f in self.facts:
+            if f.recordedAt <= asOf:
+                known_by_key.setdefault(self._key(f), []).append(f)
+        result = []
+        for f in self.facts:  # keep original fact order (stable snapshot bytes)
             if f.recordedAt > asOf:
                 continue
-            if f.validFrom <= validAt and (f.validTo is None or validAt < f.validTo):
-                result.append(f)
+            end = self._effective_valid_to(f, known_by_key[self._key(f)])
+            if f.validFrom <= validAt and (end is None or validAt < end):
+                # return a copy carrying the end believed at asOf; stored fact untouched
+                result.append(f if end == f.validTo else f.model_copy(update={"validTo": end}))
         # return latest recorded per key (max recordedAt <= asOf)
         latest = {}
         for f in result:
@@ -162,13 +180,8 @@ class BitemporalStore:
         # sort by recordedAt to preserve monotonic + autoclosure order
         decoded.sort(key=lambda f: f.recordedAt)
         for fact in decoded:
-            # re-apply autoclosure bookkeeping without re-encrypting (already in vault)
+            # facts are replayed as recorded; effective ends are derived at query time
             key = self._key(fact)
-            existing = self._by_key.get(key, [])
-            # mimic append autoclosure: if existing open, close at new validFrom
-            for ef in existing:
-                if ef.validTo is None and fact.validFrom > ef.validFrom:
-                    ef.validTo = fact.validFrom
             self.facts.append(fact)
             self._by_key.setdefault(key, []).append(fact)
             count += 1
