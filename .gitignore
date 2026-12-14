@@ -17,6 +17,7 @@ shared/baseline-report.md
 
 # Reports / interaction history runtime outputs
 reports/*.md
+reports/annual-close/
 shared/interaction-history.md
 
 # Synthetic fixture local overrides (committed fixture at 000B: fixtures/synthetic/, local drafts ignored)

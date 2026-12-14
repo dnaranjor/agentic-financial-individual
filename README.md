@@ -108,6 +108,8 @@ execution-agent           (Diferido) Actuar sobre una Decisión    → el humano
 trading-analyst-agent     Citas de investigación para Claims      → citas, no hechos
 ```
 
+La skill [`agents/annual-close/`](agents/annual-close/SKILL.md) es el submodo C2 del orquestador (cierre financiero anual). Se carga solo ante «cierre anual», «cierre financiero» o «cierre del ejercicio».
+
 <p align="right">(<a href="#readme-top">volver arriba</a>)</p>
 
 ---
@@ -206,7 +208,7 @@ Empieza por las filas en **negrita**; el resto lo lees según necesidad. (Ruta c
 | `orchestration/` + `orchestrator/` | Enrutado de flujo L3 + `compose` con modos validados |
 | `recommendation/` | Constructor con portón — referencia solo IDs de `DerivedValue` |
 | `analysis_records/` | Salidas inmutables `AnalysisRecord` |
-| `agents/` | 9 agentes como especificación (`SKILL.md` cada uno) — especificaciones, no servicios |
+| `agents/` | 9 agentes como especificación (`SKILL.md` cada uno) y la skill `annual-close` (cierre anual, submodo C2) |
 | `vault/` | Cifrado Fernet en reposo: `encrypt`, `list_encrypted` |
 | `tests/` | `fitness/boundary_test.py` (B-1..B-8, INV-01..15) + `measure/test_round_trip.py` |
 | `spec/` | Contrato normativo `measure-contract.md` |
@@ -221,7 +223,7 @@ Empieza por las filas en **negrita**; el resto lo lees según necesidad. (Ruta c
 ## Seguridad y privacidad
 
 - **Sintético primero.** El `client-profile.json` real fue purgado del historial por exposición. Trabaja solo con `fixtures/synthetic/*`. Tus datos reales van en `fixtures/local/` (ignorado) o fuera del repo — nunca `git add`.
-- **Ignorados por diseño** (`.gitignore`): `shared/client-profile.json`, `shared/handoffs/*.md`, `shared/evidence/*.json`, `vault/data/`, `vault/keys/`, `fixtures/local/`, `*.zip`, `*.log`, `__pycache__/`. Verifica con `git check-ignore -v <ruta>` y `git status --porcelain` antes de cada commit.
+- **Ignorados por diseño** (`.gitignore`): `shared/client-profile.json`, `shared/handoffs/*.md`, `shared/evidence/*.json`, `reports/annual-close/`, `vault/data/`, `vault/keys/`, `fixtures/local/`, `*.zip`, `*.log`, `__pycache__/`. Verifica con `git check-ignore -v <ruta>` y `git status --porcelain` antes de cada commit.
 - **Cifrado en reposo:** `vault/` Fernet (`cryptography`). HSS cifra al escribir; los snapshots también. Los logs enmascaran valores (hash, no texto plano).
 - **Sin secretos en el repo.** Las claves viven en `vault/keys/` (ignorado). Copias `.zip` de OneDrive son vectores de cuarentena — no vuelvas a añadir `*.zip`.
 

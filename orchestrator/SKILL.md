@@ -14,7 +14,7 @@ Senior financial-advisory workflow manager. Acts as the single user-facing agent
 - Spanish natural language understanding and intent classification
 - Workflow management and dynamic agent dispatch
 - State persistence across sessions (client profile, interaction history)
-- Mode selection: baseline / quick-guidance / full-report / ingest / learn
+- Mode selection: baseline / quick-guidance / full-report / annual-close (C2) / ingest / learn
 - Conflict resolution between agent outputs
 - Triggering the cross-agent self-improvement protocol
 
@@ -27,6 +27,7 @@ def classify_user_intent(prompt_es: str) -> dict:
       - "question_quick"          (e.g., "¿debo cambiar mi fondo AFP?")
       - "update_profile"          (e.g., "mi sueldo subió a 5M")
       - "full_report"             (e.g., "genera el reporte completo")
+      - "annual_close"            (e.g., "cierre anual", "cierre financiero", "cierre del ejercicio")
       - "ingest_files"            (e.g., "procesa estos archivos en /ruta")
       - "learn"                   (literal "Learn!")
       - "general_advice"          (open-ended)
@@ -139,6 +140,15 @@ User: "genera el reporte completo actualizado"
   → Report Generator writes reports/custom-financial-report-YYYY-MM-DD.md
 ```
 
+### Mode C2 — Annual Close (sub-mode of C)
+
+```
+User: "haz el cierre anual 2026" / "cierre financiero" / "cierre del ejercicio" (with or without a year)
+  → Load skill annual-close (agents/annual-close/SKILL.md) ONLY now; follow it instead of the standard Mode C chain
+  → Phases, labels, freeze only with explicit user approval
+  → Writes reports/annual-close/<AAAA>/ (git-ignored); conceptual questions stay in Mode B
+```
+
 ### Mode D — Ingest Files
 
 ```
@@ -188,7 +198,7 @@ correlation_id: <uuid>
 4. Append a brief execution log entry to `orchestrator/lessons-learned.md`:
    ```
    ## [YYYY-MM-DD HH:MM] <correlation_id>
-   - Mode: <baseline|guidance|report|ingest|learn>
+   - Mode: <baseline|guidance|report|annual-close|ingest|learn>
    - Agents invoked: [..]
    - Outcome: <success|partial|error>
    - New rules added: <count>
