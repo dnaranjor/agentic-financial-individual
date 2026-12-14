@@ -69,6 +69,7 @@ El principio central es **modelo-antes-que-agente**: primero un modelo de datos 
 | Almacén de hechos bitemporal: cada hecho tiene `validFrom × recordedAt`; las correcciones se agregan, nunca sobrescriben | Una planilla que sobrescribe silenciosamente |
 | Consciente de Chile: `CLP` vs `UF` separados, `income_semantics`, PGU / tope imponible evaluados por persona | Una app de presupuesto genérica centrada en EEUU |
 | Humano decide: `Recommendation → Decision (tú) → Outcome` | Un ejecutor autónomo (la ejecución está diferida) |
+| Cierre financiero anual del hogar: balance, resultados, flujo de efectivo y cambios en el patrimonio al 31/12, comparables año a año | Una contabilidad tributaria ni una declaración de renta |
 
 ### Para quién es
 
@@ -94,7 +95,7 @@ No necesitas ser contador ni experto financiero.
 
 ## Agentes
 
-Los agentes son **especificaciones** (`SKILL.md`), no servicios instalados. Léeas como procedimientos: **HSS es el único escritor** y **Riesgo es el portón**.
+Los agentes son **especificaciones** (`SKILL.md`), no servicios instalados. Léelas como procedimientos: **HSS es el único escritor** y **Riesgo es el portón**.
 
 ```text
 user-profile-agent        Cargar/validar/mezclar perfil          → vía HSS solo
@@ -108,7 +109,7 @@ execution-agent           (Diferido) Actuar sobre una Decisión    → el humano
 trading-analyst-agent     Citas de investigación para Claims      → citas, no hechos
 ```
 
-La skill [`agents/annual-close/`](agents/annual-close/SKILL.md) es el submodo C2 del orquestador (cierre financiero anual). Se carga solo ante «cierre anual», «cierre financiero» o «cierre del ejercicio».
+La skill [`agents/annual-close/`](agents/annual-close/SKILL.md) es el submodo **C2** del orquestador (cierre financiero anual). Se carga solo ante «cierre anual», «cierre financiero» o «cierre del ejercicio». Deja un snapshot congelado e inmutable del año, con el mismo criterio que `freeze_snapshot` y los hechos bitemporales: el cierre queda fijo y una corrección posterior se agrega, no reescribe el original. Cada cifra va etiquetada **[D]** documentada, **[C]** calculada, **[E]** estimada o **[F]** faltante (nunca cero). La presentación es doble, en CLP y en USD; el hogar se consolida y las empresas relacionadas aparecen solo como nota. El congelamiento ocurre solo con aprobación del usuario, y las salidas van a `reports/annual-close/` (ignoradas por git).
 
 <p align="right">(<a href="#readme-top">volver arriba</a>)</p>
 
@@ -243,6 +244,7 @@ Empieza por las filas en **negrita**; el resto lo lees según necesidad. (Ruta c
 | [`docs/decisions/`](docs/decisions/) | Decisiones de diseño y arquitectura |
 | [`docs/privacy/`](docs/privacy/) + [`docs/evidence/`](docs/evidence/) | Retención + evidencia de portón |
 | [`learning/lessons-learned.md`](learning/lessons-learned.md) | Protocolo de auto-mejora de agentes |
+| [`agents/annual-close/SKILL.md`](agents/annual-close/SKILL.md) | Procedimiento del cierre financiero anual (submodo C2) |
 
 <p align="right">(<a href="#readme-top">volver arriba</a>)</p>
 
